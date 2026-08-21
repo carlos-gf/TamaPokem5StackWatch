@@ -38,6 +38,13 @@
 // Particion de datos donde vive la imagen de sprites (ver partitions.csv).
 #define ASSETS_PARTITION_LABEL "assets"
 
+// Traza de arranque. Con esto a 1, cada paso de setup() se escribe en la
+// pantalla segun ocurre. Si la placa se reinicia a medias, el ultimo renglon
+// visible es el paso que la mato: es la unica forma de depurar aqui sin
+// consola serie fiable (el panico del ESP32-S3 no siempre sale por USB).
+// Poner a 0 cuando el arranque sea estable.
+#define BOOT_TRACE 1
+
 // Brillo maximo del AMOLED. La StopWatch lleva bateria de 450 mAh (la mitad
 // que la Waveshare), asi que se es algo mas conservador con la pantalla.
 #define BRIGHT_ACTIVE_USB 180

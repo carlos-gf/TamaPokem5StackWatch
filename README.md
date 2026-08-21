@@ -2,7 +2,7 @@
 
 [![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://carlos-gf.github.io/TamaPokem5StackWatch/web/)
 ![Board](https://img.shields.io/badge/board-M5Stack%20StopWatch-E7352C?logo=espressif&logoColor=white)
-![Firmware](https://img.shields.io/badge/firmware-v1.0.2-8A2BE2)
+![Firmware](https://img.shields.io/badge/firmware-v1.0.3-8A2BE2)
 ![Code](https://img.shields.io/badge/code-MIT-blue)
 ![Languages](https://img.shields.io/badge/languages-6-FFCB05)
 

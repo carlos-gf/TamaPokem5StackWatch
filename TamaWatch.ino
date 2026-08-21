@@ -31,7 +31,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.0.2"
+#define FW_VERSION "1.0.3"
 
 // Framebuffer completo en PSRAM: dibujamos todo y hacemos flush() (sin parpadeo)
 static GfxCanvas canvas;
@@ -164,6 +164,7 @@ bool holdFired = false;
 // Makefile propio, sin depender de ese paso.
 // ---------------------------------------------------------------------------
 void bootBanner(bool boardOk);
+void bootStep(const char *name);
 void setup();
 void loop();
 int flashIdxForDex(int16_t dex);
@@ -249,18 +250,37 @@ void drawMap(const char *const *map, int n, int x, int y, int s, bool silhouette
 void bootBanner(bool boardOk) {
   panel->fillScreen(0x0000);
   panel->setTextColor(0xFFFF);
-  panel->setTextSize(3);
-  panel->setCursor(140, 190);
+  panel->setTextSize(2);
+  panel->setCursor(150, 40);
   panel->print("TamaWatch");
   panel->setTextSize(1);
-  panel->setCursor(140, 230);
+  panel->setCursor(150, 62);
   panel->printf("v%s  ", FW_VERSION);
   panel->setTextColor(boardOk ? 0x07E0 : 0xFFE0);
   panel->print(boardOk ? "placa OK" : "placa por respaldo");
   panel->setTextColor(0xAD55);
-  panel->setCursor(140, 246);
+  panel->setCursor(150, 76);
   panel->printf("psram %u KB", (unsigned)(ESP.getPsramSize() / 1024));
+#if !BOOT_TRACE
   delay(900);  // que de tiempo a leerlo antes del primer frame del juego
+#endif
+}
+
+// Traza de arranque: escribe cada paso EN LA PANTALLA justo antes de darlo.
+// Si la placa se reinicia, el ultimo renglon que se lee es el paso que fallo.
+static uint8_t bootLine = 0;
+void bootStep(const char *name) {
+  Serial.printf("[boot] %s\n", name);
+#if BOOT_TRACE
+  if (!panel) return;
+  if (bootLine >= 22) return;
+  panel->setTextSize(1);
+  panel->setTextColor(0x07FF);
+  panel->setCursor(150, 100 + bootLine * 14);
+  panel->print(name);
+  bootLine++;
+  delay(160);  // suficiente para leerlo del tiron
+#endif
 }
 
 void setup() {
@@ -313,6 +333,7 @@ void setup() {
   bootBanner(boardOk);
 
   // Framebuffer 466x466 en PSRAM: se dibuja entero y se vuelca de un flush().
+  bootStep("canvas 466x466");
   if (!gfx->begin()) {
     // Sin lienzo no hay juego: cada render() escribiria en un bufer inexistente
     // y la placa entraria en bucle de reinicio (otra pantalla negra). Mejor
@@ -328,15 +349,27 @@ void setup() {
     for (;;) delay(1000);
   }
 
+  bootStep("pet/NVS");
   pet.begin();
+
+  bootStep("assets (particion)");
   assetsBegin();   // mapea la particion de sprites comprimidos
+
+  bootStep("thumbs (inflate)");
   thumbs.load();
 
   // reloj real: aplica el tiempo que estuvo apagado
+  bootStep("rtc RX8130");
   rtcBegin();
+
+  bootStep("bateria PM1");
   batBegin();
   pwrSetup();
+
+  bootStep("imu BMI270");
   imuBegin();
+
+  bootStep("reloj/sync");
   uint32_t e = rtcEpoch();
   if (e == 0) {
     rtcSetEpoch(1767225600UL);  // RTC virgen: semilla (la hora absoluta da igual,
@@ -345,8 +378,10 @@ void setup() {
   }
   pet.syncClock(e);
 
+  bootStep("audio ES8311");
   audioBegin();  // M5.Speaker (ES8311 + AW8737A): suena un jingle de arranque
 
+  bootStep("setup OK");
   lastInteract = millis();
 }
 
@@ -368,6 +403,12 @@ void ensureMon() {
 
 void loop() {
   uint32_t now = millis();
+#if BOOT_TRACE
+  // el arranque no termina en setup(): la primera vuelta del loop y el primer
+  // frame son igual de sospechosos, asi que tambien se marcan
+  static uint8_t firstPass = 0;
+  if (firstPass == 0) { firstPass = 1; bootStep("loop 1"); }
+#endif
   M5.update();      // tactil, botones KEYA/KEYB y tecla del PMU
   buzzUpdate(now);  // apaga el motor de vibracion cuando toca
   pet.update(now);
@@ -428,6 +469,10 @@ void loop() {
   // sprites grandes el dibujo tarda mas, asi que se deja colchon)
   if (now - lastRender >= (uint32_t)((gameOpen || sackOpen) ? 85 : 100)) {
     lastRender = now;
+#if BOOT_TRACE
+    static bool firstRender = true;
+    if (firstRender) { firstRender = false; bootStep("render 1"); }
+#endif
     render();
   }
 }
