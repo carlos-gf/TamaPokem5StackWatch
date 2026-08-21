@@ -2,7 +2,7 @@
 
 [![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://carlos-gf.github.io/TamaPokem5StackWatch/web/)
 ![Board](https://img.shields.io/badge/board-M5Stack%20StopWatch-E7352C?logo=espressif&logoColor=white)
-![Firmware](https://img.shields.io/badge/firmware-v1.0.3-8A2BE2)
+![Firmware](https://img.shields.io/badge/firmware-v1.1.0-8A2BE2)
 ![Code](https://img.shields.io/badge/code-MIT-blue)
 ![Languages](https://img.shields.io/badge/languages-6-FFCB05)
 
@@ -254,7 +254,9 @@ If one bottoms out it counts as a *slip-up*.
 - Vertical swipe up = open the **stat card** (4 pages: Profile / Battle / Medals /
   Progress; swipe between them; tap the name on Profile to rename; on Battle the
   "Train strength" button opens the bag).
-- Swipe down = **set the clock** and pick the **language** + sound on/off.
+- Swipe down = **set the clock**, pick the **language**, and set **sound on/off + volume**
+  (five steps, −/+ either side of the level bars; the confirmation beep plays at the
+  new level so you can tune it by ear).
 - Long press (3 s) on the creature = **release** dialog.
 
 **Physical PWR button:** short = screen on/off · long = full power-off

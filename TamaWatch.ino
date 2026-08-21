@@ -31,7 +31,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.0.3"
+#define FW_VERSION "1.1.0"
 
 // Framebuffer completo en PSRAM: dibujamos todo y hacemos flush() (sin parpadeo)
 static GfxCanvas canvas;
@@ -165,6 +165,7 @@ bool holdFired = false;
 // ---------------------------------------------------------------------------
 void bootBanner(bool boardOk);
 void bootStep(const char *name);
+void drawVolBtn(int x, const char *label);
 void setup();
 void loop();
 int flashIdxForDex(int16_t dex);
@@ -1553,7 +1554,26 @@ void drawClockBtn(int x, int y, const char *l) {
 #define LANG_PILL_H 30
 #define LANG_PILL_X 336          // pildora de idioma (cicla los 6 al tocar)
 #define LANG_PILL_W 96
+// control de volumen: ocupa el hueco que quedaba entre el interruptor de
+// sonido (34..130) y la pildora de idioma (336..432). Sin texto a proposito:
+// asi no hay que anadir cadenas a las 6 tablas de idioma.
+#define VOL_BTN_W 44
+#define VOL_MINUS_X 140
+#define VOL_PLUS_X 282
+#define VOL_BARS_X 194
+#define VOL_BAR_W 12
+#define VOL_BAR_GAP 4
 static const char *const LANG_CODES[LANG_COUNT] = { "ES", "EN", "FR", "DE", "IT", "PT" };
+
+// boton cuadrado del control de volumen (mismo alto que la fila de ajustes)
+void drawVolBtn(int x, const char *label) {
+  gfx->fillRoundRect(x, LANG_PILL_Y, VOL_BTN_W, LANG_PILL_H, 8, UI_WHITE);
+  gfx->drawRoundRect(x, LANG_PILL_Y, VOL_BTN_W, LANG_PILL_H, 8, UI_INK);
+  gfx->setTextColor(UI_INK);
+  gfx->setTextSize(2);
+  gfx->setCursor(x + (VOL_BTN_W - 12) / 2, LANG_PILL_Y + 8);
+  gfx->print(label);
+}
 
 void renderClock() {
   gfx->fillScreen(RGB565_BLACK);
@@ -1589,6 +1609,18 @@ void renderClock() {
   gfx->setTextSize(2);
   gfx->setCursor(34 + (96 - (int)strlen(sl) * 12) / 2, LANG_PILL_Y + 8);
   gfx->print(sl);
+
+  // volumen: [-] cinco barras [+]. Se apaga en gris si el sonido esta en OFF.
+  drawVolBtn(VOL_MINUS_X, "-");
+  drawVolBtn(VOL_PLUS_X, "+");
+  uint8_t vol = audioVolume();
+  for (int i = 0; i < AUDIO_VOL_MAX; i++) {
+    int bx = VOL_BARS_X + i * (VOL_BAR_W + VOL_BAR_GAP);
+    bool on = (i < vol);
+    gfx->fillRect(bx, LANG_PILL_Y + 6, VOL_BAR_W, LANG_PILL_H - 12,
+                  on ? (snd ? UI_BAR_OK : UI_TRACK) : UI_WHITE);
+    gfx->drawRect(bx, LANG_PILL_Y + 6, VOL_BAR_W, LANG_PILL_H - 12, UI_INK);
+  }
 
   // selector de idioma: una pildora que cicla los 6 idiomas al tocar
   gfx->fillRoundRect(LANG_PILL_X, LANG_PILL_Y, LANG_PILL_W, LANG_PILL_H, 8, UI_WHITE);
@@ -1632,6 +1664,18 @@ void clockTap(int16_t x, int16_t y) {
     if (x >= 34 && x < 130) {                  // interruptor de sonido
       audioSetEnabled(!audioEnabled());
       if (audioEnabled()) sfxPlay(SFX_TAP);    // confirma al encender
+      return;
+    }
+    // volumen -/+ : el pitido de confirmacion ya suena al nivel nuevo, que es
+    // la unica forma decente de ajustarlo (oyendolo)
+    if (x >= VOL_MINUS_X && x < VOL_MINUS_X + VOL_BTN_W) {
+      audioSetVolume(audioVolume() - 1);
+      sfxPlay(SFX_TAP);
+      return;
+    }
+    if (x >= VOL_PLUS_X && x < VOL_PLUS_X + VOL_BTN_W) {
+      audioSetVolume(audioVolume() + 1);
+      sfxPlay(SFX_TAP);
       return;
     }
     if (x >= LANG_PILL_X && x < LANG_PILL_X + LANG_PILL_W) {  // cicla idioma

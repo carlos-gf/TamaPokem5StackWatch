@@ -43,7 +43,7 @@
 // visible es el paso que la mato: es la unica forma de depurar aqui sin
 // consola serie fiable (el panico del ESP32-S3 no siempre sale por USB).
 // Poner a 0 cuando el arranque sea estable.
-#define BOOT_TRACE 1
+#define BOOT_TRACE 0
 
 // Brillo maximo del AMOLED. La StopWatch lleva bateria de 450 mAh (la mitad
 // que la Waveshare), asi que se es algo mas conservador con la pantalla.

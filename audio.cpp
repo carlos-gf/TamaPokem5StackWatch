@@ -51,6 +51,11 @@ static const Haptic HAPTIC[SFX_COUNT] = {
   {70, 60},    // LEVEL
 };
 
+// Pasos de volumen -> valor real de M5.Speaker (0-255). No es lineal a proposito:
+// los saltos de abajo se notan mas que los de arriba.
+static const uint8_t VOL_STEPS[AUDIO_VOL_MAX + 1] = { 0, 40, 70, 105, 150, 200 };
+static uint8_t gVol = 2;   // por defecto: audible sin molestar
+
 static bool gReady = false;
 static bool gOn = true;
 static volatile bool gCodecBusy = false;  // el micro tiene tomado el ES8311
@@ -77,12 +82,15 @@ void audioBegin() {
     return;
   }
   M5.Speaker.begin();
-  M5.Speaker.setVolume(160);
 
   Preferences p;
   p.begin("tamapoke", true);
   gOn = p.getBool("snd", true);
+  gVol = p.getUChar("vol", 2);
   p.end();
+  if (gVol < AUDIO_VOL_MIN) gVol = AUDIO_VOL_MIN;
+  if (gVol > AUDIO_VOL_MAX) gVol = AUDIO_VOL_MAX;
+  M5.Speaker.setVolume(VOL_STEPS[gVol]);
 
   gReady = true;
   gQ = xQueueCreate(8, sizeof(uint8_t));
@@ -104,6 +112,20 @@ void audioCodecBusy(bool busy) {
     while (xQueueReceive(gQ, &drop, 0) == pdTRUE) {}  // vacia lo pendiente
   }
 }
+
+void audioSetVolume(uint8_t level) {
+  if (level < AUDIO_VOL_MIN) level = AUDIO_VOL_MIN;
+  if (level > AUDIO_VOL_MAX) level = AUDIO_VOL_MAX;
+  if (level == gVol) return;
+  gVol = level;
+  M5.Speaker.setVolume(VOL_STEPS[gVol]);
+  Preferences p;
+  p.begin("tamapoke", false);
+  p.putUChar("vol", gVol);
+  p.end();
+}
+
+uint8_t audioVolume() { return gVol; }
 
 void audioSetEnabled(bool on) {
   gOn = on;
