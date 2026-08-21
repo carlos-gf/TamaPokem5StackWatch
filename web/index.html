@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TamaWatch · Installer</title>
+<style>
+  :root { --bg:#f2efe1; --ink:#2a2a36; --accent:#4f93c4; --ok:#58b868; --bad:#e8503a; --track:#d8d2bd; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--bg);
+         color:var(--ink); line-height:1.6; }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  h1 { font-size: 2rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.25rem; margin: 2.5rem 0 .5rem; }
+  .sub { color:#6b6b76; margin: 0 0 1.5rem; }
+  .step { background:#fff; border:1px solid var(--track); border-radius:14px; padding:1.25rem 1.5rem; margin: 1rem 0; }
+  button { font: inherit; font-weight:500; padding:.6rem 1.2rem; border-radius:10px; border:1px solid var(--ink);
+           background:#fff; cursor:pointer; }
+  button:hover { background:var(--bg); }
+  esp-web-install-button { display:inline-block; }
+  esp-web-install-button[install-unsupported] { display:none; }
+  .unsupported { display:none; color:var(--bad); font-weight:500; }
+  code { background:#0001; padding:.1em .4em; border-radius:5px; }
+  a { color:var(--accent); }
+  .note { font-size:.9rem; color:#6b6b76; }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+  td { padding:.35rem .5rem; border-bottom:1px solid var(--track); vertical-align: top; }
+  td:first-child { white-space: nowrap; font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⏱️ TamaWatch</h1>
+  <p class="sub">A 151-Pokémon tamagotchi for the <b>M5Stack StopWatch</b>.
+     Install it from your browser — no Arduino, no drivers, no microSD.</p>
+
+  <p class="unsupported" id="unsupported">
+    ⚠️ Your browser doesn't support Web Serial. Use <b>Chrome</b> or <b>Edge</b> on a computer.
+  </p>
+
+  <h2>Install</h2>
+  <div class="step">
+    <p>Plug the StopWatch in over USB-C and press install. Pick the port and wait
+       about a minute — firmware and all 151 Pokémon (shinies included) go on in
+       one shot.</p>
+    <esp-web-install-button manifest="manifest.json">
+      <button slot="activate">⚡ Install TamaWatch</button>
+      <span slot="unsupported">Browser not supported (use Chrome/Edge).</span>
+      <span slot="not-allowed">Needs HTTPS.</span>
+    </esp-web-install-button>
+    <p class="note">🔄 <b>Updating? Install <u>without</u> erasing</b> to keep your Pokémon —
+       the save lives in its own flash partition, untouched by a normal install.
+       A full <b>Erase</b> wipes the saved pet. First time on a fresh board? Erase away.</p>
+  </div>
+
+  <h2>How to play</h2>
+  <p>Care for your egg until it hatches, feed it, play, train it and collect them all.</p>
+  <table>
+    <tr><td>Tap the creature</td><td>pet it</td></tr>
+    <tr><td>Swipe sideways</td><td>Pokédex</td></tr>
+    <tr><td>Swipe up / down</td><td>stat card / set the clock</td></tr>
+    <tr><td>🟡 KEYA</td><td>food menu — hold for the ball minigame</td></tr>
+    <tr><td>🔵 KEYB</td><td>Pokédex — hold to turn the screen off</td></tr>
+    <tr><td>Shake it</td><td>rock the egg, or pet your Pokémon</td></tr>
+    <tr><td>Clap</td><td>wakes the screen when it has dimmed</td></tr>
+    <tr><td>PWR button</td><td>short: screen off · long: power off</td></tr>
+  </table>
+  <p class="note">The watch buzzes on hatching, evolving and every milestone. The
+     sound switch in the settings screen mutes the buzzing too.
+     More in the <a href="https://github.com/carlos-gf/TamaPokem5StackWatch" target="_blank">repository</a>.</p>
+
+  <p class="note">Port of <a href="https://github.com/socquique/TamaPoke" target="_blank">TamaPoke</a>
+     (Waveshare ESP32-S3-Touch-AMOLED-1.75).
+     Sprites from <a href="https://github.com/PMDCollab/SpriteCollab" target="_blank">PMD SpriteCollab</a> (CC BY-NC).
+     Pokémon is a ™ of Nintendo / Game Freak. Non-commercial project.</p>
+</div>
+
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js"></script>
+<script>
+  // Web Serial only exists on desktop Chrome/Edge; say so instead of showing a
+  // button that silently does nothing.
+  if (!('serial' in navigator)) {
+    document.getElementById('unsupported').style.display = 'block';
+  }
+</script>
+</body>
+</html>

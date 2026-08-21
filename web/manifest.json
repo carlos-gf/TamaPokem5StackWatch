@@ -1,0 +1,14 @@
+{
+  "name": "TamaWatch",
+  "version": "1.0",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        { "path": "firmware/tamawatch.bin", "offset": 0 },
+        { "path": "firmware/assets.img", "offset": 2162688 }
+      ]
+    }
+  ]
+}
