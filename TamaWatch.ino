@@ -31,7 +31,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.0"
+#define FW_VERSION "1.0.1"
 
 // Framebuffer completo en PSRAM: dibujamos todo y hacemos flush() (sin parpadeo)
 static GfxCanvas canvas;
@@ -163,6 +163,7 @@ bool holdFired = false;
 // mano hace que el sketch compile igual con arduino-cli, PlatformIO o un
 // Makefile propio, sin depender de ese paso.
 // ---------------------------------------------------------------------------
+void bootBanner(bool boardOk);
 void setup();
 void loop();
 int flashIdxForDex(int16_t dex);
@@ -242,6 +243,26 @@ const char *eggMsg();
 const char *statusMsg();
 void drawMap(const char *const *map, int n, int x, int y, int s, bool silhouette);
 
+// Cartel de arranque dibujado DIRECTAMENTE en el panel, sin pasar por el
+// lienzo. Si se ve, la pantalla esta viva y el problema esta mas adelante; si
+// no se ve nada, el fallo esta en la deteccion de placa o en el propio panel.
+void bootBanner(bool boardOk) {
+  panel->fillScreen(0x0000);
+  panel->setTextColor(0xFFFF);
+  panel->setTextSize(3);
+  panel->setCursor(140, 190);
+  panel->print("TamaWatch");
+  panel->setTextSize(1);
+  panel->setCursor(140, 230);
+  panel->printf("v%s  ", FW_VERSION);
+  panel->setTextColor(boardOk ? 0x07E0 : 0xFFE0);
+  panel->print(boardOk ? "placa OK" : "placa por respaldo");
+  panel->setTextColor(0xAD55);
+  panel->setCursor(140, 246);
+  panel->printf("psram %u KB", (unsigned)(ESP.getPsramSize() / 1024));
+  delay(900);  // que de tiempo a leerlo antes del primer frame del juego
+}
+
 void setup() {
   Serial.setRxBufferSize(8192);  // la transferencia a SD llega en bloques de 2 KB
   Serial.begin(115200);
@@ -261,17 +282,51 @@ void setup() {
   cfg.internal_spk = true;
   cfg.internal_mic = true;
   cfg.output_power = false;  // no alimentar el bus Grove: aqui no cuelga nada
+
+  // CRITICO. M5Unified autodetecta la placa sondeando el bus I2C, y si no la
+  // reconoce cae en fallback_board, que en ESP32-S3 vale board_M5AtomS3Lite:
+  // una placa SIN pantalla, SIN altavoz y SIN tactil. El firmware arranca
+  // perfectamente y no se ve ni se oye nada — pantalla negra y LED encendido.
+  // Compilando con la definicion de placa M5StopWatch la deteccion no hace
+  // falta, pero con el ESP32S3 generico si, asi que aqui se fija el respaldo
+  // correcto: si el sondeo falla, la placa sigue siendo una StopWatch.
+  cfg.fallback_board = m5::board_t::board_M5StopWatch;
+
   M5.begin(cfg);
   panel = &M5.Display;
   panel->setRotation(SCREEN_ROTATION);
+  panel->setBrightness(BRIGHT_ACTIVE_USB);
 
   // pmuEnablePanel() ya no hace nada (M5.begin enciende el panel por el M5IOE1);
   // se conserva la llamada para que la secuencia de arranque se lea igual.
   pmuEnablePanel();
 
+  // Diagnostico de arranque. Va por serie Y a la pantalla: en una placa muda,
+  // sin depurador, ver este cartel es la diferencia entre "no arranca" y
+  // "arranca pero algo mas tarde falla".
+  bool boardOk = (M5.getBoard() == m5::board_t::board_M5StopWatch);
+  Serial.printf("placa=%d (StopWatch=%d) %s | panel %dx%d | psram %u KB\n",
+                (int)M5.getBoard(), (int)m5::board_t::board_M5StopWatch,
+                boardOk ? "OK" : "NO RECONOCIDA (usando el respaldo)",
+                panel->width(), panel->height(),
+                (unsigned)(ESP.getPsramSize() / 1024));
+  bootBanner(boardOk);
+
   // Framebuffer 466x466 en PSRAM: se dibuja entero y se vuelca de un flush().
-  if (!gfx->begin()) Serial.println("gfx->begin() fallo (sin PSRAM?)");
-  panel->setBrightness(BRIGHT_ACTIVE_USB);
+  if (!gfx->begin()) {
+    // Sin lienzo no hay juego: cada render() escribiria en un bufer inexistente
+    // y la placa entraria en bucle de reinicio (otra pantalla negra). Mejor
+    // pararse aqui y decir por que.
+    Serial.println("gfx->begin() fallo: no hay PSRAM para el framebuffer");
+    panel->setTextColor(0xF800);
+    panel->setTextSize(2);
+    panel->setCursor(60, 300);
+    panel->print("ERROR: sin PSRAM");
+    panel->setTextSize(1);
+    panel->setCursor(60, 330);
+    panel->print("el framebuffer necesita 434 KB (PSRAM OPI)");
+    for (;;) delay(1000);
+  }
 
   pet.begin();
   assetsBegin();   // mapea la particion de sprites comprimidos
