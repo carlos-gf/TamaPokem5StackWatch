@@ -19,6 +19,18 @@ static const AssetEntry *gIndex = nullptr;
 static uint16_t gCount = 0;
 static uint32_t gImageBytes = 0;
 
+// Estado del descompresor, reservado UNA vez y reutilizado.
+//
+// OJO: tinfl_decompressor ocupa ~11 KB y el atajo tinfl_decompress_mem_to_mem()
+// lo declara EN LA PILA. La tarea loop de Arduino tiene 8 KB, asi que usar ese
+// atajo revienta la pila en la primera descompresion y la placa entra en bucle
+// de reinicio. Por eso aqui se reserva en el heap y se llama a la funcion de
+// bajo nivel tinfl_decompress().
+//
+// Solo lo usa la tarea del loop (setup + ensureMon), asi que no hace falta
+// proteger el acceso.
+static tinfl_decompressor *gDecomp = nullptr;
+
 // ---------------------------------------------------------------------------
 // Montaje: mapear la particion y validar la cabecera TWAS
 // ---------------------------------------------------------------------------
@@ -86,6 +98,20 @@ bool assetsBegin() {
   gIndex = (const AssetEntry *)(gBase + 8);
   gImageBytes = end;
 
+  // ~11 KB para las tablas de Huffman. Se prefiere RAM interna (tinfl las
+  // machaca con accesos aleatorios y la PSRAM es bastante mas lenta); si no
+  // cupiera, la PSRAM sirve igual.
+  if (!gDecomp) {
+    gDecomp = (tinfl_decompressor *)malloc(sizeof(tinfl_decompressor));
+    if (!gDecomp) gDecomp = (tinfl_decompressor *)ps_malloc(sizeof(tinfl_decompressor));
+    if (!gDecomp) {
+      Serial.printf("sin memoria para el descompresor (%u bytes)\n",
+                    (unsigned)sizeof(tinfl_decompressor));
+      gCount = 0;
+      return false;
+    }
+  }
+
   assetsReady = true;
   Serial.printf("sprites en flash: %u slots, %u KB comprimidos\n", gCount, (unsigned)(end / 1024));
   return true;
@@ -109,12 +135,18 @@ uint8_t *assetLoad(uint16_t slot, uint32_t *outSize) {
     return nullptr;
   }
 
-  // DEFLATE crudo (sin cabecera zlib) y bufer de salida completo: los dos flags
-  // que hacen que tinfl trabaje de un tiron, sin ventana deslizante.
-  size_t got = tinfl_decompress_mem_to_mem(
-      dst, e.usize, gBase + e.off, e.csize, TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
-  if (got != e.usize) {
-    Serial.printf("slot %u corrupto (%u de %u bytes)\n", slot, (unsigned)got, (unsigned)e.usize);
+  // DEFLATE crudo: sin TINFL_FLAG_PARSE_ZLIB_HEADER. Con el bufer de salida
+  // entero disponible (NON_WRAPPING) y sin HAS_MORE_INPUT, tinfl resuelve el
+  // stream de una sola pasada.
+  tinfl_init(gDecomp);
+  size_t inBytes = e.csize;
+  size_t outBytes = e.usize;
+  tinfl_status st = tinfl_decompress(gDecomp, gBase + e.off, &inBytes,
+                                     dst, dst, &outBytes,
+                                     TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
+  if (st != TINFL_STATUS_DONE || outBytes != e.usize) {
+    Serial.printf("slot %u corrupto (estado %d, %u de %u bytes)\n", slot, (int)st,
+                  (unsigned)outBytes, (unsigned)e.usize);
     free(dst);
     return nullptr;
   }

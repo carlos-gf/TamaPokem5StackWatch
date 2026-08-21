@@ -31,7 +31,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.0.1"
+#define FW_VERSION "1.0.2"
 
 // Framebuffer completo en PSRAM: dibujamos todo y hacemos flush() (sin parpadeo)
 static GfxCanvas canvas;
